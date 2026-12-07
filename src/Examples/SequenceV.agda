@@ -15,7 +15,7 @@ open import Cubical.Data.Sigma using (map-snd; ΣPathP; Σ-contractFst; Σ-cong-
 open import Calf.Core.Abstract
 open import Calf.Value hiding (empty)
 open import Calf.Value.Abstraction
-open import Calf.Value.Glue using (fracture-isEquiv)
+open import Calf.Value.Glue using (fracture-isEquiv; proj◦)
 open import Calf.Value.List
 open import Calf.Value.Nat
 open import Calf.Value.Bool
@@ -182,6 +182,11 @@ module _ (E : 𝒱) (isSetE : isSet E) where
         null : Tree
         node : Tree → Tree → Tree
 
+      trec : (M : MonoidOn) → Tree → M .Carrier
+      trec M (leaf e) = M .singleton e 
+      trec M null = M .empty
+      trec M (node t1 t2) = M .append (trec M t1) (trec M t2)
+  
       χ : Tree → List E
       χ (leaf e) = [ e ]
       χ null = []
@@ -216,12 +221,6 @@ module _ (E : 𝒱) (isSetE : isSet E) where
         decode null null _ = refl
         decode (node t1 t2) (node t1' t2') (p1 , p2) =
           cong₂ node (decode t1 t1' p1) (decode t2 t2' p2)
-        decode (leaf _) null ()
-        decode (leaf _) (node _ _) ()
-        decode null (leaf _) ()
-        decode null (node _ _) ()
-        decode (node _ _) (leaf _) ()
-        decode (node _ _) null ()
 
         decodeRefl : (t : Tree) → decode t t (reflCode t) ≡ refl
         decodeRefl (leaf e) = refl
@@ -268,10 +267,25 @@ module _ (E : 𝒱) (isSetE : isSet E) where
       tree-sequence .monoid-on .empty = triangle χ null [] refl
       tree-sequence .monoid-on .append = square₂ χ χ χ node _++_ λ _ _ → refl
       tree-sequence .monoid-on .identityˡ x abs = Abstraction-path-open abs refl
-      tree-sequence .monoid-on .identityʳ = {!   !}
-      tree-sequence .monoid-on .assoc = {!   !}
-      tree-sequence .monoid-on .singleton = {!   !}
-      tree-sequence .mapreduce = {!   !}
+      tree-sequence .monoid-on .identityʳ x abs =
+        Abstraction-path-open abs (List.++-unit-r (proj◦ x abs))
+      tree-sequence .monoid-on .assoc x y z abs =
+        Abstraction-path-open abs
+          (List.++-assoc (proj◦ x abs) (proj◦ y abs) (proj◦ z abs))
+      tree-sequence .monoid-on .singleton e = triangle χ (leaf e) [ e ] refl
+      tree-sequence .mapreduce M .fst .Carrier =
+        square χ id (trec M) (list-sequence .mapreduce M .fst .Carrier) cohere
+          ⨾ invEq (Abstraction-id (M .Carrier))
+        where
+          cohere : (t : Tree) →
+            trec M t ≡ list-sequence .mapreduce M .proj₁ .Carrier (χ t)
+          cohere (leaf e) = {!!}
+          cohere null = refl
+          cohere (node t1 t2) = {!!}identityʳ
+      tree-sequence .mapreduce M .fst .empty abs = {!!}
+      tree-sequence .mapreduce M .fst .append = {!!}
+      tree-sequence .mapreduce M .fst .singleton = {!!}
+      tree-sequence .mapreduce M .snd = {!!}
 
     module Quotient where
       data Tree• : 𝒱 where
@@ -283,16 +297,47 @@ module _ (E : 𝒱) (isSetE : isSet E) where
         assoc• : ∀ t₁ t₂ t₃ → node (node t₁ t₂) t₃ ≗ node t₁ (node t₂ t₃)
         squash : isSet Tree•
 
+      tqrec : (M : MonoidOn) → Tree• → M .Carrier
+      tqrec M (leaf e) = M .singleton e 
+      tqrec M null = M .empty
+      tqrec M (node t1 t2) = M .append (tqrec M t1) (tqrec M t2)
+      tqrec M (identityˡ• t abs i) = M .identityˡ (tqrec M t) abs i
+      tqrec M (identityʳ• t abs i) = M .identityʳ (tqrec M t) abs i
+      tqrec M (assoc• t1 t2 t3 abs i) =
+        M .assoc (tqrec M t1) (tqrec M t2) (tqrec M t3) abs i
+      tqrec M (squash t1 t2 x y i j) =
+        M .is-set (tqrec M t1) (tqrec M t2)
+          (cong (tqrec M) x) (cong (tqrec M) y) i j
+         
       tree-sequence : Sequence
       tree-sequence .monoid-on .Carrier = Tree•
       tree-sequence .monoid-on .is-set = squash
       tree-sequence .monoid-on .empty = null
       tree-sequence .monoid-on .append = node
       tree-sequence .monoid-on .identityˡ = identityˡ•
-      tree-sequence .monoid-on .identityʳ = {!   !}
-      tree-sequence .monoid-on .assoc = {!   !}
+      tree-sequence .monoid-on .identityʳ = identityʳ•  
+      tree-sequence .monoid-on .assoc = assoc•
       tree-sequence .monoid-on .singleton = leaf
-      tree-sequence .mapreduce = {!   !}
+      tree-sequence .mapreduce M .fst .Carrier = tqrec M
+      tree-sequence .mapreduce M .fst .empty abs = refl
+      tree-sequence .mapreduce M .fst .append t1 t2 abs = refl
+      tree-sequence .mapreduce M .fst .singleton e abs = refl
+      tree-sequence .mapreduce M .snd f abs = Hom-path carrier-lemma
+        where
+          carrier-lemma : (t : Tree•) → tqrec M t ≡ f .Carrier t
+          carrier-lemma (leaf e) = sym (f .singleton e abs)
+          carrier-lemma null = sym (f .empty abs)
+          carrier-lemma (node t1 t2) =
+              tqrec M (node t1 t2)
+            ≡⟨ cong₂ (M .append) (carrier-lemma t1) (carrier-lemma t2) ⟩
+              M .append (f .Carrier t1) (f .Carrier t2)
+            ≡⟨ sym (f .append t1 t2 abs) ⟩
+              f .Carrier (node t1 t2)
+            ∎
+          carrier-lemma (identityˡ• t abs i) = {!!}
+          carrier-lemma (identityʳ• t abs i) = {!!}
+          carrier-lemma (assoc• t t₁ t₂ abs i) = {!!}
+          carrier-lemma (squash t t₁ x y i i₁) = {!!}
 
   module RedBlackTree where
     data Color : 𝒱 where
