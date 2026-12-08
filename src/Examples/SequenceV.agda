@@ -183,10 +183,10 @@ module _ (E : 𝒱) (isSetE : isSet E) where
         node : Tree → Tree → Tree
 
       trec : (M : MonoidOn) → Tree → M .Carrier
-      trec M (leaf e) = M .singleton e 
+      trec M (leaf e) = M .singleton e
       trec M null = M .empty
       trec M (node t1 t2) = M .append (trec M t1) (trec M t2)
-  
+
       χ : Tree → List E
       χ (leaf e) = [ e ]
       χ null = []
@@ -298,7 +298,7 @@ module _ (E : 𝒱) (isSetE : isSet E) where
         squash : isSet Tree•
 
       tqrec : (M : MonoidOn) → Tree• → M .Carrier
-      tqrec M (leaf e) = M .singleton e 
+      tqrec M (leaf e) = M .singleton e
       tqrec M null = M .empty
       tqrec M (node t1 t2) = M .append (tqrec M t1) (tqrec M t2)
       tqrec M (identityˡ• t abs i) = M .identityˡ (tqrec M t) abs i
@@ -308,36 +308,49 @@ module _ (E : 𝒱) (isSetE : isSet E) where
       tqrec M (squash t1 t2 x y i j) =
         M .is-set (tqrec M t1) (tqrec M t2)
           (cong (tqrec M) x) (cong (tqrec M) y) i j
-         
+
+      tqind-prop :
+        {P : Tree• → 𝒱}
+        → (∀ t → isProp (P t))
+        → (∀ e → P (leaf e))
+        → P null
+        → (∀ {t₁ t₂} → P t₁ → P t₂ → P (node t₁ t₂))
+        → (t : Tree•)
+        → P t
+      tqind-prop isPropP pleaf pnull pnode (leaf e) = pleaf e
+      tqind-prop isPropP pleaf pnull pnode null = pnull
+      tqind-prop isPropP pleaf pnull pnode (node t₁ t₂) =
+        pnode (tqind-prop isPropP pleaf pnull pnode t₁) (tqind-prop isPropP pleaf pnull pnode t₂)
+      tqind-prop isPropP pleaf pnull pnode (identityˡ• t abs i) = {!   !}
+      tqind-prop isPropP pleaf pnull pnode (identityʳ• t abs i) = {!   !}
+      tqind-prop isPropP pleaf pnull pnode (assoc• t t₁ t₂ abs i) = {!   !}
+      tqind-prop isPropP pleaf pnull pnode (squash t t₁ x y i i₁) = {!   !}
+
       tree-sequence : Sequence
       tree-sequence .monoid-on .Carrier = Tree•
       tree-sequence .monoid-on .is-set = squash
       tree-sequence .monoid-on .empty = null
       tree-sequence .monoid-on .append = node
       tree-sequence .monoid-on .identityˡ = identityˡ•
-      tree-sequence .monoid-on .identityʳ = identityʳ•  
+      tree-sequence .monoid-on .identityʳ = identityʳ•
       tree-sequence .monoid-on .assoc = assoc•
       tree-sequence .monoid-on .singleton = leaf
       tree-sequence .mapreduce M .fst .Carrier = tqrec M
       tree-sequence .mapreduce M .fst .empty abs = refl
       tree-sequence .mapreduce M .fst .append t1 t2 abs = refl
       tree-sequence .mapreduce M .fst .singleton e abs = refl
-      tree-sequence .mapreduce M .snd f abs = Hom-path carrier-lemma
-        where
-          carrier-lemma : (t : Tree•) → tqrec M t ≡ f .Carrier t
-          carrier-lemma (leaf e) = sym (f .singleton e abs)
-          carrier-lemma null = sym (f .empty abs)
-          carrier-lemma (node t1 t2) =
+      tree-sequence .mapreduce M .snd f abs =
+        Hom-path $
+        tqind-prop (λ _ → M .is-set _ _)
+          (λ e → sym (f .singleton e abs))
+          (sym (f .empty abs))
+          λ {t1} {t2} ih1 ih2 →
               tqrec M (node t1 t2)
-            ≡⟨ cong₂ (M .append) (carrier-lemma t1) (carrier-lemma t2) ⟩
+            ≡⟨ cong₂ (M .append) ih1 ih2 ⟩
               M .append (f .Carrier t1) (f .Carrier t2)
             ≡⟨ sym (f .append t1 t2 abs) ⟩
               f .Carrier (node t1 t2)
             ∎
-          carrier-lemma (identityˡ• t abs i) = {!!}
-          carrier-lemma (identityʳ• t abs i) = {!!}
-          carrier-lemma (assoc• t t₁ t₂ abs i) = {!!}
-          carrier-lemma (squash t t₁ x y i i₁) = {!!}
 
   module RedBlackTree where
     data Color : 𝒱 where
