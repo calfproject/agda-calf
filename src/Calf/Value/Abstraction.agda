@@ -93,6 +93,21 @@ Abstraction-open
 Abstraction-open {X-⊤} {X-abs} χ abs =
   Glue-open (Abstraction-Fracture χ) abs ∙ₑ ◯-open abs
 
+Abstraction-openP : ∀ {χ : X-⊤ → X-abs} {x : Abstraction χ}
+  → (abs : ⟨ ABS ⟩)
+  → PathP (λ i → ua (Abstraction-open χ abs) i) x (proj◦ x abs)
+Abstraction-openP abs = ua-gluePath (Abstraction-open _ abs) refl
+
+Abstraction-id-openP
+  : (X : 𝒱) (abs : ⟨ ABS ⟩)
+  → PathP
+     (λ i → ua (Abstraction-open id abs) i → X)
+     (invEq (Abstraction-id X))
+     id
+Abstraction-id-openP X abs =
+    ua→ λ x →
+      cong (equivFun (Abstraction-open id abs)) (secEq (Abstraction-id X) x)
+
 Abstraction-path-open : ∀ {χ : X-⊤ → X-abs} {x x' : Abstraction χ}
   → (abs : ⟨ ABS ⟩)
   → proj◦ x abs ≡ proj◦ x' abs
@@ -109,7 +124,22 @@ square-openP
       (square χ β f-⊤ f-abs f-coh)
       f-abs
 square-openP χ β _ _ _ abs =
-  ua→ λ x → ua-gluePath (Abstraction-open β abs) refl
+  ua→ λ x → (Abstraction-openP abs)
+
+square₂-openP
+    : (χ : X-⊤ → X-abs) (ψ : Y-⊤ → Y-abs) (ζ : Z-⊤ → Z-abs)
+  → (f-⊤ : X-⊤ → Y-⊤ → Z-⊤)
+  → (f-abs : X-abs → Y-abs → Z-abs)
+  → (f-coh : (x-⊤ : X-⊤) (y-⊤ : Y-⊤) → ζ (f-⊤ x-⊤ y-⊤) ≡ f-abs (χ x-⊤) (ψ y-⊤))
+  → (abs : ⟨ ABS ⟩)
+  → PathP
+       (λ i → ua (Abstraction-open χ abs) i
+            → ua (Abstraction-open ψ abs) i
+            → ua (Abstraction-open ζ abs) i)
+       (square₂ χ ψ ζ f-⊤ f-abs f-coh)
+       f-abs
+square₂-openP χ ψ ζ _ _ _ abs =
+  ua→ λ x → ua→ (λ y → Abstraction-openP abs)
 
 triangle-openP
   : (χ : X-⊤ → X-abs)
@@ -118,5 +148,4 @@ triangle-openP
   → PathP (λ i → ua (Abstraction-open χ abs) i)
       (triangle χ x-⊤ x-abs x-coh)
       x-abs
-triangle-openP χ _ _ _ abs =
-  ua-gluePath (Abstraction-open χ abs) refl
+triangle-openP χ _ _ _ abs = Abstraction-openP abs
