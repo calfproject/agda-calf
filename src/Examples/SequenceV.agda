@@ -115,6 +115,16 @@ module _ (E : 𝒱) (isSetE : isSet E) where
     rev-rev : ∀ s → rev (rev s) ≗ s
     rev-rev = {!   !}
 
+  list-monoid : MonoidOn
+  list-monoid .Carrier = List E
+  list-monoid .is-set = isSetList isSetE
+  list-monoid .empty = []
+  list-monoid .append = _++_
+  list-monoid .identityˡ _ abs = refl
+  list-monoid .identityʳ _ abs = List.++-unit-r _
+  list-monoid .assoc l _ _ abs = List.++-assoc l _ _
+  list-monoid .singleton = [_]
+
   list-seq-Hom : (M : MonoidOn) → List E → M .Carrier
   list-seq-Hom M = foldr (λ e m → M .append (M .singleton e) m) (M .empty)
 
@@ -132,40 +142,32 @@ module _ (E : 𝒱) (isSetE : isSet E) where
       M .append (list-seq-Hom M (x ∷ m)) (list-seq-Hom M m')
     ∎
 
+  list-Hom-unique :
+    (M : MonoidOn) (f : Hom list-monoid M) (abs : ⟨ ABS ⟩) (l : List E)  →
+    list-seq-Hom M l ≡ f .Carrier l
+  list-Hom-unique M f abs [] = sym (f .empty abs)
+  list-Hom-unique M f abs (x ∷ xs) =
+      list-seq-Hom M (x ∷ xs)
+    ≡⟨ cong (λ hole → M .append hole (list-seq-Hom M xs))
+         (sym (f .singleton x abs))
+     ⟩
+      M .append (f .Carrier ([ x ]))
+        (list-seq-Hom M xs)
+    ≡⟨ cong (λ hole → M .append (f .Carrier [ x ]) hole)
+            (list-Hom-unique M f abs xs)
+     ⟩
+      M .append (f .Carrier [ x ]) (f .Carrier xs)
+    ≡⟨ sym (f .append [ x ] xs abs) ⟩
+      f .Carrier (x ∷ xs)
+    ∎
+
   list-sequence : Sequence
-  list-sequence .monoid-on .Carrier = List E
-  list-sequence .monoid-on .is-set = isSetList isSetE
-  list-sequence .monoid-on .empty = []
-  list-sequence .monoid-on .append = _++_
-  list-sequence .monoid-on .identityˡ _ abs = refl
-  list-sequence .monoid-on .identityʳ _ abs = List.++-unit-r _
-  list-sequence .monoid-on .assoc l _ _ abs = List.++-assoc l _ _
-  list-sequence .monoid-on .singleton = [_]
-  list-sequence .mapreduce M .fst .Carrier =
-    foldr
-      (λ e m → M .append (M .singleton e) m)
-      (M .empty)
+  list-sequence .monoid-on = list-monoid
+  list-sequence .mapreduce M .fst .Carrier = list-seq-Hom M
   list-sequence .mapreduce M .fst .empty abs = refl
   list-sequence .mapreduce M .fst .append m m' abs = ++-Hom-append M m m' abs
   list-sequence .mapreduce M .fst .singleton = λ e → M .identityʳ (M .singleton e)
-  list-sequence .mapreduce M .snd f abs = Hom-path carrier-lemma
-    where
-      carrier-lemma :  (l : List E) →
-        list-seq-Hom M l ≡ f .Carrier l
-      carrier-lemma [] = sym (f .empty abs)
-      carrier-lemma (x ∷ xs) =
-          list-seq-Hom M (x ∷ xs)
-        ≡⟨ cong (λ hole → M .append hole (list-seq-Hom M xs))
-             (sym (f .singleton x abs))
-         ⟩
-          M .append (f .Carrier (list-sequence .monoid-on .singleton x))
-            (list-seq-Hom M xs)
-        ≡⟨ ( cong (λ hole → M .append (f .Carrier [ x ]) hole) (carrier-lemma xs)) ⟩
-          M .append (f .Carrier [ x ]) (f .Carrier xs)
-        ≡⟨ ( sym (f .append [ x ] xs abs)) ⟩
-          f .Carrier (x ∷ xs)
-        ∎
-
+  list-sequence .mapreduce M .snd f abs = Hom-path (list-Hom-unique M f abs)
 
   module Tree where
     module Abstraction where
@@ -252,6 +254,7 @@ module _ (E : 𝒱) (isSetE : isSet E) where
       isSetTree : isSet E → isSet Tree
       isSetTree = isOfHLevelTree 0
 
+
       trec-coherent : (M : MonoidOn) (t : Tree) →
         trec M t ≡ list-seq-Hom M (χ t)
       trec-coherent M (leaf e) = sym (M .identityʳ (M .singleton e) {!!})
@@ -292,20 +295,89 @@ module _ (E : 𝒱) (isSetE : isSet E) where
       tree-seq-append : Abstraction χ → Abstraction χ → Abstraction χ
       tree-seq-append = square₂ χ χ χ node _++_ λ _ _ → refl
 
+      tree-seq-singl : E → Abstraction χ
+      tree-seq-singl e = triangle χ (leaf e) [ e ] refl
 
-      tree-sequence : Sequence
-      tree-sequence .monoid-on .Carrier = Abstraction χ
-      tree-sequence .monoid-on .is-set =
+      tree-monoid : MonoidOn
+      tree-monoid .Carrier = Abstraction χ
+      tree-monoid .is-set =
         isSetAbstraction (isSetTree isSetE) (isSetList isSetE)
-      tree-sequence .monoid-on .empty = tree-seq-empty
-      tree-sequence .monoid-on .append = tree-seq-append
-      tree-sequence .monoid-on .identityˡ x abs = Abstraction-path-open abs refl
-      tree-sequence .monoid-on .identityʳ x abs =
+      tree-monoid .empty = tree-seq-empty
+      tree-monoid .append = tree-seq-append
+      tree-monoid .identityˡ x abs = Abstraction-path-open abs refl
+      tree-monoid .identityʳ x abs =
         Abstraction-path-open abs (List.++-unit-r (proj◦ x abs))
-      tree-sequence .monoid-on .assoc x y z abs =
+      tree-monoid .assoc x y z abs =
         Abstraction-path-open abs
           (List.++-assoc (proj◦ x abs) (proj◦ y abs) (proj◦ z abs))
-      tree-sequence .monoid-on .singleton e = triangle χ (leaf e) [ e ] refl
+      tree-monoid .singleton e = tree-seq-singl e
+
+      empty-unique : (abs : ⟨ ABS ⟩) →
+        (invEq (Abstraction-open χ abs) []) ≡ tree-seq-empty
+      empty-unique abs = Abstraction-path-open abs refl
+
+      append-unique : (l l' : List E) (abs : ⟨ ABS ⟩) →
+        (invEq (Abstraction-open χ abs) (l ++ l'))
+        ≡
+        tree-seq-append
+          (invEq (Abstraction-open χ abs) l)
+          (invEq (Abstraction-open χ abs) l')
+      append-unique l l' abs = Abstraction-path-open abs $
+          proj◦ (invEq (Abstraction-open χ abs) (l ++ l')) abs
+        ≡⟨ secEq (Abstraction-open χ abs) (l ++ l') ⟩
+          l ++ l'
+        ≡⟨
+           cong₂ _++_
+             (sym $ secEq (Abstraction-open χ abs) l)
+             (sym $ secEq (Abstraction-open χ abs) l') ⟩
+          proj◦ (tree-seq-append
+            (invEq (Abstraction-open χ abs) l)
+            (invEq (Abstraction-open χ abs) l'))
+            abs
+        ∎
+
+      singleton-unique : (e : E) (abs : ⟨ ABS ⟩) →
+        invEq (Abstraction-open χ abs) [ e ] ≡ tree-seq-singl e
+      singleton-unique e abs =
+        Abstraction-path-open abs (secEq (Abstraction-open χ abs) [ e ])
+
+      Hom-tree→Hom-list :
+        (M : MonoidOn) (abs : ⟨ ABS ⟩)  → Hom tree-monoid M → Hom list-monoid M
+      Hom-tree→Hom-list M abs t .Carrier =
+        t .Carrier ∘ invEq (Abstraction-open χ abs)
+      Hom-tree→Hom-list M abs t .empty _ =
+          Hom-tree→Hom-list M abs t .Carrier (list-monoid .empty)
+        ≡⟨ cong (t .Carrier) (empty-unique abs) ⟩
+          t .Carrier tree-seq-empty
+        ≡⟨ t .empty abs ⟩
+          M .empty
+        ∎
+      Hom-tree→Hom-list M abs t .append m m' _ =
+          Hom-tree→Hom-list M abs t .Carrier (list-monoid .append m m')
+        ≡⟨ cong (t .Carrier) (append-unique m m' abs) ⟩
+          t .Carrier (tree-seq-append
+            (invEq (Abstraction-open χ abs) m)
+            (invEq (Abstraction-open χ abs) m'))
+        ≡⟨
+           t .append
+             (invEq (Abstraction-open χ abs) m)
+             (invEq (Abstraction-open χ abs) m')
+             abs
+         ⟩
+          M .append
+            (t .Carrier (invEq (Abstraction-open χ abs) m))
+            (t .Carrier (invEq (Abstraction-open χ abs) m'))
+        ∎
+      Hom-tree→Hom-list M abs t .singleton e _ =
+          Hom-tree→Hom-list M abs t .Carrier [ e ]
+        ≡⟨ cong (t .Carrier) (singleton-unique e abs) ⟩
+          t .Carrier (tree-seq-singl e)
+        ≡⟨ t .singleton e abs ⟩
+          M .singleton e
+        ∎
+
+      tree-sequence : Sequence
+      tree-sequence .monoid-on = tree-monoid
       tree-sequence .mapreduce M .fst .Carrier = tree-seq-Hom M
       tree-sequence .mapreduce M .fst .empty abs =
         tree-Hom-open M tree-seq-empty abs
@@ -323,8 +395,26 @@ module _ (E : 𝒱) (isSetE : isSet E) where
          ⟩
           M .append (tree-seq-Hom M m) (tree-seq-Hom M m')
         ∎
-      tree-sequence .mapreduce M .fst .singleton = {!!}
-      tree-sequence .mapreduce M .snd = {!!}
+      tree-sequence .mapreduce M .fst .singleton e abs =
+          tree-seq-Hom M (tree-seq-singl e)
+        ≡⟨ tree-Hom-open M (tree-seq-singl e) abs ⟩
+          M .append (M .singleton e) (M .empty)
+        ≡⟨ M .identityʳ (M .singleton e) abs ⟩
+          M .singleton e
+        ∎
+      tree-sequence .mapreduce M .snd f abs = Hom-path hom-lemma
+       where
+         hom-lemma : (m : Abstraction χ) →
+           tree-seq-Hom M m ≡ f .Carrier m
+         hom-lemma m =
+             tree-seq-Hom M m
+           ≡⟨ tree-Hom-open M m abs ⟩
+             list-seq-Hom M (proj◦ m abs)
+           ≡⟨ list-Hom-unique M (Hom-tree→Hom-list M abs f) abs (proj◦ m abs) ⟩
+             Hom-tree→Hom-list M abs f .Carrier (proj◦ m abs)
+           ≡⟨ cong (f .Carrier) (retEq (Abstraction-open χ abs) m) ⟩
+             f .Carrier m
+           ∎
 
 
     module Quotient where
