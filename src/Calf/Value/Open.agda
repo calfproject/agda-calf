@@ -16,6 +16,9 @@ open import Calf.Value.Sigma
 η◦ : X → ◯ X
 η◦ x _ = x
 
+_≗_ : X → X → 𝒱
+x ≗ x' = ◯ (x ≡ x')
+
 elim◯ : {Y : ◯ X → 𝒱}
   → ((x : X) → ◯ (Y (η◦ x))) → (x : ◯ X) → ◯ (Y x)
 elim◯ {X} {Y} y x◦ abs =
